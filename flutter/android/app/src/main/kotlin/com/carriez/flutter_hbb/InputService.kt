@@ -106,6 +106,13 @@ class InputService : AccessibilityService() {
     // can only be reached by an event outliving the connection that produced
     // it. Self-healing: a later TOUCH_PAN_START reopens the pan regardless.
     private var panGestureOpen = false
+    // Whether a touch was actually injected for this pan. A pan_start alone
+    // only prepares touchPath; cleanup must discard it instead of dispatching
+    // an endGesture that would create a stationary tap/long-press.
+    private var panStrokeDispatched = false
+    // Gesture input arrives on the Rust/JNI thread while lifecycle cleanup runs
+    // on Android's main thread. Serialize the pan state, path and stroke.
+    private val gestureLock = Any()
     private var mouseX = 0
     private var mouseY = 0
     private var timer = Timer()
@@ -132,6 +139,13 @@ class InputService : AccessibilityService() {
      */
     @RequiresApi(Build.VERSION_CODES.N)
     fun onMouseInput(mask: Int, _x: Int, _y: Int) {
+        synchronized(gestureLock) {
+            onMouseInputLocked(mask, _x, _y)
+        }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.N)
+    private fun onMouseInputLocked(mask: Int, _x: Int, _y: Int) {
         val x = max(0, _x)
         val y = max(0, _y)
 
@@ -284,55 +298,79 @@ class InputService : AccessibilityService() {
 
     @RequiresApi(Build.VERSION_CODES.N)
     fun onTouchInput(mask: Int, _x: Int, _y: Int) {
-        when (mask) {
-            TOUCH_PAN_UPDATE -> {
-                // Drop the whole branch, position included: the coordinates are
-                // a delta against a stroke that does not exist (see
-                // panGestureOpen).
-                if (!panGestureOpen) {
-                    return
+        synchronized(gestureLock) {
+            when (mask) {
+                TOUCH_PAN_UPDATE -> {
+                    // Drop the whole branch, position included: the coordinates are
+                    // a delta against a stroke that does not exist (see
+                    // panGestureOpen).
+                    if (!panGestureOpen) {
+                        return
+                    }
+                    mouseX -= _x * SCREEN_INFO.scale
+                    mouseY -= _y * SCREEN_INFO.scale
+                    mouseX = max(0, mouseX);
+                    mouseY = max(0, mouseY);
+                    continueGesture(mouseX, mouseY)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        // continueGesture() dispatched a continuing stroke on API 26+.
+                        // Below O updates only accumulate touchPath until endGesture.
+                        panStrokeDispatched = true
+                    }
                 }
-                mouseX -= _x * SCREEN_INFO.scale
-                mouseY -= _y * SCREEN_INFO.scale
-                mouseX = max(0, mouseX);
-                mouseY = max(0, mouseY);
-                continueGesture(mouseX, mouseY)
-            }
-            TOUCH_PAN_START -> {
-                // Dart abandons a pan without pan_end at session teardown. A
-                // later pan_start must release that continuing stroke before it
-                // opens a new one; otherwise the injected touch stays pressed.
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                    closePanGesture()
+                TOUCH_PAN_START -> {
+                    // Dart abandons a pan without pan_end at session teardown. A
+                    // later pan_start must release that continuing stroke before it
+                    // opens a new one; otherwise the injected touch stays pressed.
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                        closePanGesture()
+                    }
+                    panGestureOpen = false
+                    panStrokeDispatched = false
+                    mouseX = max(0, _x) * SCREEN_INFO.scale
+                    mouseY = max(0, _y) * SCREEN_INFO.scale
+                    startGesture(mouseX, mouseY)
+                    panGestureOpen = true
                 }
-                panGestureOpen = false
-                mouseX = max(0, _x) * SCREEN_INFO.scale
-                mouseY = max(0, _y) * SCREEN_INFO.scale
-                startGesture(mouseX, mouseY)
-                panGestureOpen = true
-            }
-            TOUCH_PAN_END -> {
-                // Drop the whole branch, position included: releasing a stroke
-                // that does not exist is a no-op, and applying the payload
-                // position would relocate the pointer for every later
-                // positionless event (see panGestureOpen).
-                if (!panGestureOpen) {
-                    return
+                TOUCH_PAN_END -> {
+                    // Drop the whole branch, position included: releasing a stroke
+                    // that does not exist is a no-op, and applying the payload
+                    // position would relocate the pointer for every later
+                    // positionless event (see panGestureOpen).
+                    if (!panGestureOpen) {
+                        return
+                    }
+                    panGestureOpen = false
+                    panStrokeDispatched = false
+                    endGesture(mouseX, mouseY)
+                    mouseX = max(0, _x) * SCREEN_INFO.scale
+                    mouseY = max(0, _y) * SCREEN_INFO.scale
                 }
-                panGestureOpen = false
-                endGesture(mouseX, mouseY)
-                mouseX = max(0, _x) * SCREEN_INFO.scale
-                mouseY = max(0, _y) * SCREEN_INFO.scale
+                else -> {}
             }
-            else -> {}
         }
     }
 
     @RequiresApi(Build.VERSION_CODES.N)
     private fun closePanGesture() {
-        if (panGestureOpen || stroke != null) {
-            endGesture(mouseX, mouseY)
+        synchronized(gestureLock) {
+            // Only a pan-owned stroke may be closed here. A mouse drag can own
+            // `stroke` with leftIsDown true; leave it for its own LEFT_UP path.
+            if (!panGestureOpen) {
+                return
+            }
+            val wasDispatched = panStrokeDispatched
             panGestureOpen = false
+            panStrokeDispatched = false
+            if (wasDispatched) {
+                endGesture(mouseX, mouseY)
+            } else {
+                // pan_start without any update never injected a touch; just
+                // discard the pending path (otherwise endGesture would dispatch
+                // a stationary touch and could click/long-press the old point).
+                touchPath.reset()
+                stroke = null
+            }
         }
     }
 
@@ -442,15 +480,17 @@ class InputService : AccessibilityService() {
 
     @RequiresApi(Build.VERSION_CODES.N)
     private fun continueGesture(x: Int, y: Int) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            doDispatchGesture(x, y, true)
-            touchPath.reset()
-            touchPath.moveTo(x.toFloat(), y.toFloat())
-            lastTouchGestureStartTime = System.currentTimeMillis()
-            lastX = x
-            lastY = y
-        } else {
-            touchPath.lineTo(x.toFloat(), y.toFloat())
+        synchronized(gestureLock) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                doDispatchGesture(x, y, true)
+                touchPath.reset()
+                touchPath.moveTo(x.toFloat(), y.toFloat())
+                lastTouchGestureStartTime = System.currentTimeMillis()
+                lastX = x
+                lastY = y
+            } else {
+                touchPath.lineTo(x.toFloat(), y.toFloat())
+            }
         }
     }
 
