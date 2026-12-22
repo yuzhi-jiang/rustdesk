@@ -47,22 +47,22 @@ jobs:
             api: 34
             script: handoff
             direction: forward
-            sha: 71808b8fecabe8ca3f256e08f2e5201cf19e5f89b911ef004b27502fbba46f3d
+            sha: a9db684de304874a6df4e71326fbb37781f9cd7461649bd08c0d398e12ed10ba
           - version: receiver
             api: 34
             script: handoff
             direction: forward
-            sha: 2e4c84c1680f14ab13a042c84da6fad9bd8288f6a03a24ee83c177aed2f03add
+            sha: e5acb24fd429cbc4fa6834390859709a6a079b3bb73fb3d0b702f75615605423
           - version: master
             api: 34
             script: handoff
             direction: reverse
-            sha: 71808b8fecabe8ca3f256e08f2e5201cf19e5f89b911ef004b27502fbba46f3d
+            sha: a9db684de304874a6df4e71326fbb37781f9cd7461649bd08c0d398e12ed10ba
           - version: receiver
             api: 34
             script: handoff
             direction: reverse
-            sha: 2e4c84c1680f14ab13a042c84da6fad9bd8288f6a03a24ee83c177aed2f03add
+            sha: e5acb24fd429cbc4fa6834390859709a6a079b3bb73fb3d0b702f75615605423
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
