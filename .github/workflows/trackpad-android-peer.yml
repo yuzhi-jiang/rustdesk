@@ -113,7 +113,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/evidence"
           cd "$RUNNER_TEMP"
           run=51001712882
-          gh run download "$run" -R fufesou/rustdesk -n trackpad-pair -D pair
+          gh run download "$run" -R "$GITHUB_REPOSITORY" -n trackpad-pair -D pair
           (cd pair && sha256sum -c SHA256SUMS)
           grep -Fx 'master=51e32937abebe71d2c797188e14c411c8791a03b' pair/source.txt
           grep -Fx 'pr=3f41487a111526188ee1eaacbf91cdb807bc502d' pair/source.txt

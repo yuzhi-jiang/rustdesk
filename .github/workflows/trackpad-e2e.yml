@@ -67,9 +67,9 @@ jobs:
             *) exit 1 ;;
           esac
           mkdir -p "$RUNNER_TEMP/evidence"
-          [[ "$(gh api "repos/fufesou/rustdesk/actions/runs/$run" --jq .head_sha)" == "$build" ]]
-          gh run watch "$run" -R fufesou/rustdesk --exit-status --interval 30
-          gh run download "$run" -R fufesou/rustdesk -n trackpad-pair -D "$RUNNER_TEMP/pair"
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq .head_sha)" == "$build" ]]
+          gh run watch "$run" -R "$GITHUB_REPOSITORY" --exit-status --interval 30
+          gh run download "$run" -R "$GITHUB_REPOSITORY" -n trackpad-pair -D "$RUNNER_TEMP/pair"
           tree=$(git rev-parse HEAD:flutter)
           cd "$RUNNER_TEMP/pair"
           sha256sum -c SHA256SUMS
