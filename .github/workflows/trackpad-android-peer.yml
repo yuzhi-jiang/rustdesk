@@ -18,7 +18,7 @@ defaults:
 
 jobs:
   compare:
-    if: github.repository == 'fufesou/rustdesk'
+    if: github.repository == 'yuzhi-jiang/rustdesk'
     runs-on: ubuntu-24.04
     name: Android API ${{ matrix.api }} to ${{ matrix.version }} ${{ matrix.direction }}
     env:
@@ -72,6 +72,7 @@ jobs:
             e2e/trackpad
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
+          repository: fufesou/rustdesk
           ref: b45cc38b2be82767262ad5f2ce0deb6c17227270
           path: reference
           persist-credentials: false
@@ -104,19 +105,19 @@ jobs:
           "$build/apksigner" verify target.apk
       - name: Pin the peer and verified controller pair
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.E2E_SOURCE_TOKEN }}
           PEER: ${{ matrix.version }}
           CPU: ${{ matrix.cpu }}
           SHA: ${{ matrix.sha }}
         run: |
           mkdir -p "$RUNNER_TEMP/evidence"
           cd "$RUNNER_TEMP"
-          run=50808823464
-          gh run download "$run" -R "$GITHUB_REPOSITORY" -n trackpad-pair -D pair
+          run=51001712882
+          gh run download "$run" -R fufesou/rustdesk -n trackpad-pair -D pair
           (cd pair && sha256sum -c SHA256SUMS)
           grep -Fx 'master=51e32937abebe71d2c797188e14c411c8791a03b' pair/source.txt
-          grep -Fx 'pr=83a604b650916c7b0a3605b042d024dd5a6273c3' pair/source.txt
-          grep -Fx 'build=8e69291f31d207ef78f9b251d4faa7eee4bf5839' pair/source.txt
+          grep -Fx 'pr=3f41487a111526188ee1eaacbf91cdb807bc502d' pair/source.txt
+          grep -Fx 'build=413499e86c461605364dab8603b4aed3e70be699' pair/source.txt
           cp pair/SHA256SUMS pair/source.txt evidence/
           case "$PEER" in
             master|receiver)

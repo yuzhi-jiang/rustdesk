@@ -21,7 +21,7 @@ defaults:
 
 jobs:
   compare:
-    if: github.repository == 'fufesou/rustdesk'
+    if: github.repository == 'yuzhi-jiang/rustdesk'
     name: API ${{ matrix.api }} at ${{ matrix.dpi }} dpi to ${{ matrix.peer }}
     runs-on: ubuntu-24.04
     timeout-minutes: 50
@@ -55,21 +55,21 @@ jobs:
           sparse-checkout: e2e/pr17002
       - name: Verify and download the paired controllers
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.E2E_SOURCE_TOKEN }}
         run: |
           case "$GITHUB_REF_NAME" in
             e2e/pr15650-android-trackpad)
-              build=8e69291f31d207ef78f9b251d4faa7eee4bf5839
-              run=50808823464 ;;
+              build=413499e86c461605364dab8603b4aed3e70be699
+              run=51001712882 ;;
             e2e/pr17431-android-touchpad)
               build=f887f632cedf9a4ad06237ef346a9bdd5210f67a
               run=50506154886 ;;
             *) exit 1 ;;
           esac
           mkdir -p "$RUNNER_TEMP/evidence"
-          [[ "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq .head_sha)" == "$build" ]]
-          gh run watch "$run" -R "$GITHUB_REPOSITORY" --exit-status --interval 30
-          gh run download "$run" -R "$GITHUB_REPOSITORY" -n trackpad-pair -D "$RUNNER_TEMP/pair"
+          [[ "$(gh api "repos/fufesou/rustdesk/actions/runs/$run" --jq .head_sha)" == "$build" ]]
+          gh run watch "$run" -R fufesou/rustdesk --exit-status --interval 30
+          gh run download "$run" -R fufesou/rustdesk -n trackpad-pair -D "$RUNNER_TEMP/pair"
           tree=$(git rev-parse HEAD:flutter)
           cd "$RUNNER_TEMP/pair"
           sha256sum -c SHA256SUMS
@@ -86,7 +86,7 @@ jobs:
       - name: Install the pinned X11 receiver
         if: matrix.peer != 'android' && matrix.peer != 'receiver'
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.E2E_SOURCE_TOKEN }}
           PEER: ${{ matrix.peer }}
         run: |
           cd "$RUNNER_TEMP"
@@ -95,7 +95,7 @@ jobs:
             1.5.5)
               native_run=$(sed -n 's/^native_run=//p' pair/source.txt)
               [[ "$native_run" =~ ^[0-9]+$ ]]
-              gh run download "$native_run" -R "$GITHUB_REPOSITORY" -n "$deb"
+              gh run download "$native_run" -R fufesou/rustdesk -n "$deb"
               [[ "$(dpkg-deb -f "$deb" Version)" == "$PEER"* ]] ;;
             1.2.3)
               gh release download "$PEER" -R rustdesk/rustdesk -p "$deb"
