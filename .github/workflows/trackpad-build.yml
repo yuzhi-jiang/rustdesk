@@ -63,6 +63,7 @@ jobs:
           [[ "$(gh api "$run" --jq .head_sha)" == "$MASTER" ]]
           gh run download "$NATIVE_RUN" -R fufesou/rustdesk -n bridge-artifact -D app
           gh run download "$NATIVE_RUN" -R fufesou/rustdesk -n librustdesk.so.x86_64-linux-android -D "$RUNNER_TEMP/native"
+          gh run download "$NATIVE_RUN" -R fufesou/rustdesk -n librustdesk.so.aarch64-linux-android -D "$RUNNER_TEMP/native-arm64"
           mkdir "$RUNNER_TEMP/pair"
           printf 'master=%s\npr=%s\nflutter_tree=%s\nbuild=%s\nnative_run=%s\n' \
             "$MASTER" "$pr" "$tree" "$GITHUB_SHA" "$NATIVE_RUN" | tee "$RUNNER_TEMP/pair/source.txt" >> "$GITHUB_STEP_SUMMARY"
@@ -150,6 +151,12 @@ jobs:
           git -C ../.. archive HEAD:flutter lib android/app/src/main/kotlin | tar -xf -
           [[ "$(git hash-object "../$SERVICE")" == "$SERVICE_MASTER" ]]
           build_controller candidate
+          jni_arm=android/app/src/main/jniLibs/arm64-v8a
+          mkdir -p "$jni_arm"
+          cp "$RUNNER_TEMP/native-arm64/librustdesk.so" "$jni_arm/librustdesk.so"
+          cp "$NDK/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so" "$jni_arm/"
+          flutter build apk --no-pub --release --target-platform android-arm64 --split-per-abi
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "$pair/candidate-arm64.apk"
           cd "$pair"
           cmp master.native candidate.native
           cmp master.native receiver.native
@@ -157,7 +164,7 @@ jobs:
             echo "::error::Expected three different APKs"
             exit 1
           fi
-          sha256sum device master.apk candidate.apk receiver.apk source.txt | tee SHA256SUMS
+          sha256sum device master.apk candidate.apk receiver.apk candidate-arm64.apk source.txt | tee SHA256SUMS
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: trackpad-pair
