@@ -113,6 +113,7 @@ jobs:
           grep -Fx 'pr=3f41487a111526188ee1eaacbf91cdb807bc502d' pair/source.txt
           grep -Fx 'build=413499e86c461605364dab8603b4aed3e70be699' pair/source.txt
           cp pair/SHA256SUMS pair/source.txt evidence/
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'system-images;android-31;google_apis;x86_64'
           case "$PEER" in
             tap)
               cp "pair/receiver.apk" receiver.apk
