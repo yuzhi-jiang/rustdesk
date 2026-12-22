@@ -16,10 +16,10 @@ permissions:
 env:
   MASTER: '51e32937abebe71d2c797188e14c411c8791a03b'
   NATIVE_RUN: '50794861332'
-  RECEIVER_PR: '658e18726a229616577fec0dfd62b9f0e2edb2b2'
+  RECEIVER_PR: '421352d2af9458b0f96e609d2bbc305493f81cd2'
   SERVICE: 'flutter/android/app/src/main/kotlin/com/carriez/flutter_hbb/InputService.kt'
   SERVICE_MASTER: 'c9fe36ad4c0ac96db852514a250f907d2f8ffe41'
-  SERVICE_MERGED: 'c99a702d06ebdfeba6216d520961cf2208b97e1c'
+  SERVICE_MERGED: '2d934994a4a72456c803f19c84cd787bced3d837'
 
 defaults:
   run:
@@ -27,7 +27,7 @@ defaults:
 
 jobs:
   build:
-    if: github.repository == 'fufesou/rustdesk'
+    if: github.repository == 'yuzhi-jiang/rustdesk'
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
@@ -46,12 +46,12 @@ jobs:
           persist-credentials: false
       - name: Verify source trees and fetch the shared Rust runtime
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.E2E_SOURCE_TOKEN }}
         run: |
           case "$GITHUB_REF_NAME" in
             e2e/pr15650-android-trackpad)
-              pr=83a604b650916c7b0a3605b042d024dd5a6273c3
-              tree=1e6bc84ea92346b0c23309c30bc3ef3b467131d5 ;;
+              pr=3f41487a111526188ee1eaacbf91cdb807bc502d
+              tree=2b5aa0fb1a6ff5e39f7c85e98533e5abe3917296 ;;
             e2e/pr17431-android-touchpad)
               pr=45d917c61405ab22228a659fdd70214cb236e2be
               tree=6753ca4d285f5e7828eb60965a4b24f3e9c886f0 ;;
@@ -59,10 +59,10 @@ jobs:
           esac
           [[ "$(git rev-parse HEAD:flutter)" == "$tree" ]]
           [[ "$(git -C app rev-parse HEAD)" == "$MASTER" ]]
-          run="repos/$GITHUB_REPOSITORY/actions/runs/$NATIVE_RUN"
+          run="repos/fufesou/rustdesk/actions/runs/$NATIVE_RUN"
           [[ "$(gh api "$run" --jq .head_sha)" == "$MASTER" ]]
-          gh run download "$NATIVE_RUN" -R "$GITHUB_REPOSITORY" -n bridge-artifact -D app
-          gh run download "$NATIVE_RUN" -R "$GITHUB_REPOSITORY" -n librustdesk.so.x86_64-linux-android -D "$RUNNER_TEMP/native"
+          gh run download "$NATIVE_RUN" -R fufesou/rustdesk -n bridge-artifact -D app
+          gh run download "$NATIVE_RUN" -R fufesou/rustdesk -n librustdesk.so.x86_64-linux-android -D "$RUNNER_TEMP/native"
           mkdir "$RUNNER_TEMP/pair"
           printf 'master=%s\npr=%s\nflutter_tree=%s\nbuild=%s\nnative_run=%s\n' \
             "$MASTER" "$pr" "$tree" "$GITHUB_SHA" "$NATIVE_RUN" | tee "$RUNNER_TEMP/pair/source.txt" >> "$GITHUB_STEP_SUMMARY"
