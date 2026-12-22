@@ -69,7 +69,7 @@ jobs:
           # The receiver PR branched before the latest master. Verify both blobs
           # and the result of applying just its InputService.kt delta on master.
           base=d524e1edfca0750668de6a7d09b73a7740863bc4
-          tip=f33bf24268f166500d5cae96fb5cbf0e3fbe5409
+          tip=cc70a0834b28cb6e7882e85f8ccddb552942e028
           for blob in "$base" "$tip"; do
             gh api "repos/rustdesk/rustdesk/git/blobs/$blob" --jq .content | base64 --decode > "$RUNNER_TEMP/$blob.kt"
             [[ "$(git hash-object "$RUNNER_TEMP/$blob.kt")" == "$blob" ]]
