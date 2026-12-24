@@ -1517,6 +1517,17 @@ class InputModel {
     await _sendMouseUnchecked(type, button);
   }
 
+  /// Release buttons forwarded before a touch sequence stole the mouse stream.
+  Future<void> releaseHeldMouseButtons() async {
+    if (!isAndroid || _lastButtons == 0 || isViewCamera) return;
+    final buttons = mouseButtonsToPeer(_lastButtons);
+    _lastButtons = 0;
+    if (buttons.isEmpty) return;
+    await bind.sessionSendMouse(
+        sessionId: sessionId,
+        msg: json.encode(modify({'type': 'up', 'buttons': buttons})));
+  }
+
   // Alt+Tab takes focus before Alt is released. The release replayed then is
   // a lone Alt tap that activates the menu bar on Windows, which swallows the
   // next key, so tap Ctrl on the peer while Alt is still down.
@@ -1712,7 +1723,6 @@ class InputModel {
     _stopFling = true;
     if (isViewOnly && !showMyCursor) return;
     if (e.kind != ui.PointerDeviceKind.mouse) return;
-    if (isAndroid && _lastButtons != 0 && e.buttons == 0) return;
 
     // May fix https://github.com/rustdesk/rustdesk/issues/13009
     if (isIOS && e.synthesized && e.position == Offset.zero && e.buttons == 0) {
@@ -2223,7 +2233,6 @@ class InputModel {
     if (isViewOnly && !showMyCursor) return;
     if (isViewCamera) return;
     if (e.kind != ui.PointerDeviceKind.mouse) return;
-    if (isAndroid && _lastButtons != 0 && e.buttons == 0) return;
 
     if (_relativeMouse.enabled.value) {
       _relativeMouse.updatePointerRegionTopLeftGlobal(e);

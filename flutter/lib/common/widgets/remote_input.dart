@@ -490,6 +490,9 @@ class _RawTouchGestureDetectorRegionState
     if (isDesktop || isWebDesktop) {
       ffi.cursorModel.clearRemoteWindowCoords();
     }
+    if (isAndroid && !handleTouch) {
+      await inputModel.releaseHeldMouseButtons();
+    }
     if (handleTouch) {
       // In relative mouse mode, skip mouse up - matches the skipped mouse down in onOneFingerPanStart
       if (!inputModel.relativeMouseMode.value) {
@@ -507,6 +510,8 @@ class _RawTouchGestureDetectorRegionState
     if (isAndroid && lastDeviceKind == PointerDeviceKind.unknown) {
       if (!_trackpadCandidateSuppressed) inputModel.trackpadGestureEnd();
       _trackpadCandidateSuppressed = false;
+    } else if (isAndroid && !handleTouch) {
+      inputModel.releaseHeldMouseButtons();
     }
   }
 
