@@ -2113,6 +2113,9 @@ class InputModel {
 
   void onPointerPanZoomEnd(PointerPanZoomEndEvent e) {
     if (isViewCamera) return;
+    if (isAndroid) {
+      unawaited(releaseHeldMouseButtons());
+    }
     final blocked = _androidPanZoomBlocked;
     if (isAndroid) {
       _androidPanZoomBlocked = false;
