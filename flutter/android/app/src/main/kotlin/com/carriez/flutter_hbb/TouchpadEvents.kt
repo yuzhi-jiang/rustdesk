@@ -99,7 +99,9 @@ internal class TouchpadEvents {
                         } finally {
                             cancel.recycle()
                         }
-                        val replay = MotionEvent.obtain(down)
+                        val replay = rewrite(
+                            down, MotionEvent.TOOL_TYPE_FINGER, PAD_POINTER_ID
+                        )
                         endCandidate()
                         try {
                             dispatch(replay)
@@ -109,9 +111,14 @@ internal class TouchpadEvents {
                     } else {
                         endCandidate()
                     }
-                    // The current event still has to reach Flutter after the
-                    // replayed DOWN, so let the Activity dispatch it.
-                    return null
+                    val normalized = rewrite(
+                        event, MotionEvent.TOOL_TYPE_FINGER, PAD_POINTER_ID
+                    )
+                    try {
+                        return dispatch(normalized)
+                    } finally {
+                        normalized.recycle()
+                    }
                 } else if (action == MotionEvent.ACTION_MOVE ||
                     action == MotionEvent.ACTION_UP
                 ) {

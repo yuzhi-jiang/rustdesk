@@ -451,6 +451,7 @@ class InputModel {
   // mouse
   final isPhysicalMouse = false.obs;
   int _lastButtons = 0;
+  int _forwardedMouseButtons = 0;
   int _pressedMouseButtons = 0;
   Offset lastMousePos = Offset.zero;
   int _lastWheelTsUs = 0;
@@ -1519,13 +1520,24 @@ class InputModel {
 
   /// Release buttons forwarded before a touch sequence stole the mouse stream.
   Future<void> releaseHeldMouseButtons() async {
-    if (!isAndroid || _lastButtons == 0 || isViewCamera) return;
-    final buttons = mouseButtonsToPeer(_lastButtons);
-    _lastButtons = 0;
-    if (buttons.isEmpty) return;
-    await bind.sessionSendMouse(
-        sessionId: sessionId,
-        msg: json.encode(modify({'type': 'up', 'buttons': buttons})));
+    if (!isAndroid || _forwardedMouseButtons == 0 || isViewCamera) return;
+    final pressed = _forwardedMouseButtons;
+    _forwardedMouseButtons = 0;
+    _lastButtons &= ~pressed;
+    for (final bit in [
+      kPrimaryMouseButton,
+      kSecondaryMouseButton,
+      kMiddleMouseButton,
+      kBackMouseButton,
+      kForwardMouseButton,
+    ]) {
+      if (pressed & bit == 0) continue;
+      final buttons = mouseButtonsToPeer(bit);
+      if (buttons.isEmpty) continue;
+      await bind.sessionSendMouse(
+          sessionId: sessionId,
+          msg: json.encode(modify({'type': 'up', 'buttons': buttons})));
+    }
   }
 
   // Alt+Tab takes focus before Alt is released. The release replayed then is
@@ -1898,6 +1910,7 @@ class InputModel {
   }
 
   void resetTrackpadState() {
+    _forwardedMouseButtons = 0;
     _androidTrackpadActive = false;
     _androidTrackpadStart = Offset.zero;
     _androidPanZoomBlocked = false;
@@ -1938,8 +1951,9 @@ class InputModel {
     if (isViewCamera) return;
     if (isAndroid) {
       if (_androidPanZoomBlocked) return;
+      final position = e.localPosition + e.pan;
       if (parent.target?.cursorModel
-              .shouldBlock(e.localPosition.dx, e.localPosition.dy) ??
+              .shouldBlock(position.dx, position.dy) ??
           false) {
         _androidPanZoomBlocked = true;
         _trackpadLastDelta = Offset.zero;
@@ -2162,7 +2176,7 @@ class InputModel {
   void onPointDownImage(PointerDownEvent e) {
     debugPrint("onPointDownImage ${e.kind}");
     _stopFling = true;
-    if (e.kind == ui.PointerDeviceKind.unknown) return;
+    if (isAndroid && e.kind == ui.PointerDeviceKind.unknown) return;
     if (isDesktop) _queryOtherWindowCoords = true;
     _remoteWindowCoords = [];
     _windowRect = null;
@@ -2627,9 +2641,19 @@ class InputModel {
     bool moveCanvas = true,
     bool edgeScroll = false,
   }) {
+    final eventType = evt['type'];
+    final eventButtons = evt['buttons'];
     final evtToPeer = processEventToPeer(evt, offset,
         onExit: onExit, moveCanvas: moveCanvas, edgeScroll: edgeScroll);
     if (evtToPeer != null) {
+      final sentType = evt['type'];
+      if (eventButtons is int) {
+        if (sentType == kMouseEventTypeDown) {
+          _forwardedMouseButtons |= eventButtons;
+        } else if (sentType == kMouseEventTypeUp) {
+          _forwardedMouseButtons &= ~eventButtons;
+        }
+      }
       bind.sessionSendMouse(
           sessionId: sessionId, msg: json.encode(modify(evtToPeer)));
     }
