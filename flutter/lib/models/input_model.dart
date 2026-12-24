@@ -2073,9 +2073,11 @@ class InputModel {
 
   void onPointerPanZoomEnd(PointerPanZoomEndEvent e) {
     if (isViewCamera) return;
+    final blocked = _androidPanZoomBlocked;
     if (isAndroid) {
       _androidPanZoomBlocked = false;
     }
+    if (isAndroid && blocked) return;
     if (_isAndroidTrackpadPan) {
       if (_trackpadLastDelta == Offset.zero) return;
       _trackpadLastDelta = Offset.zero;
