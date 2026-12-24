@@ -1936,12 +1936,17 @@ class InputModel {
   void onPointerPanZoomUpdate(PointerPanZoomUpdateEvent e) {
     if (isViewOnly) return;
     if (isViewCamera) return;
-    if (isAndroid &&
-        (_androidPanZoomBlocked ||
-            (parent.target?.cursorModel
-                    .shouldBlock(e.localPosition.dx, e.localPosition.dy) ??
-                false))) {
-      return;
+    if (isAndroid) {
+      if (_androidPanZoomBlocked) return;
+      if (parent.target?.cursorModel
+              .shouldBlock(e.localPosition.dx, e.localPosition.dy) ??
+          false) {
+        _androidPanZoomBlocked = true;
+        _trackpadLastDelta = Offset.zero;
+        _trackpadScrollUnsent = Offset.zero;
+        if (_androidPanOpen) _endAndroidPan();
+        return;
+      }
     }
     if (peerPlatform != kPeerPlatformAndroid) {
       final scale = ((e.scale - _lastScale) * 1000).toInt();
