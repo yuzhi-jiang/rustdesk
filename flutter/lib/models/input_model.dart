@@ -1753,6 +1753,11 @@ class InputModel {
   void trackpadGestureUpdate(Offset delta, {Offset? startPosition}) {
     if (!_androidTrackpadActive) {
       if (startPosition == null) return;
+      if (parent.target?.cursorModel
+              .shouldBlock(startPosition.dx, startPosition.dy) ??
+          false) {
+        return;
+      }
       trackpadGestureStart(startPosition);
     }
     if (isViewOnly || isViewCamera) return;
@@ -1898,13 +1903,15 @@ class InputModel {
   void onPointerPanZoomStart(PointerPanZoomStartEvent e) {
     _lastScale = 1.0;
     _stopFling = true;
+    if (isAndroid) {
+      _androidPanZoomBlocked = parent.target?.cursorModel
+              .shouldBlock(e.localPosition.dx, e.localPosition.dy) ??
+          false;
+    }
     if (_isAndroidTrackpadPan) {
       if (_androidPanOpen) _endAndroidPan();
       _trackpadLastDelta = Offset.zero;
       _trackpadScrollUnsent = Offset.zero;
-      _androidPanZoomBlocked = parent.target?.cursorModel
-              .shouldBlock(e.localPosition.dx, e.localPosition.dy) ??
-          false;
       return;
     }
     if (isViewOnly) return;
@@ -1918,6 +1925,13 @@ class InputModel {
   void onPointerPanZoomUpdate(PointerPanZoomUpdateEvent e) {
     if (isViewOnly) return;
     if (isViewCamera) return;
+    if (isAndroid &&
+        (_androidPanZoomBlocked ||
+            (parent.target?.cursorModel
+                    .shouldBlock(e.localPosition.dx, e.localPosition.dy) ??
+                false))) {
+      return;
+    }
     if (peerPlatform != kPeerPlatformAndroid) {
       final scale = ((e.scale - _lastScale) * 1000).toInt();
       _lastScale = e.scale;
@@ -1967,10 +1981,6 @@ class InputModel {
       if (peerPlatform == kPeerPlatformAndroid) {
         if (deferAndroidStart) {
           if (_androidPanZoomBlocked) return;
-          if (parent.target!.cursorModel
-              .shouldBlock(e.localPosition.dx, e.localPosition.dy)) {
-            return;
-          }
           if (_trackpadLastDelta == Offset.zero &&
               !_startAndroidPan(panLocalPosition,
                   controlPosition: controlPosition)) {
@@ -2063,8 +2073,10 @@ class InputModel {
 
   void onPointerPanZoomEnd(PointerPanZoomEndEvent e) {
     if (isViewCamera) return;
-    if (_isAndroidTrackpadPan) {
+    if (isAndroid) {
       _androidPanZoomBlocked = false;
+    }
+    if (_isAndroidTrackpadPan) {
       if (_trackpadLastDelta == Offset.zero) return;
       _trackpadLastDelta = Offset.zero;
       _endAndroidPan();
