@@ -48,15 +48,15 @@ jobs:
           - version: master
             api: 34
             mode: 'Y'
-            sha: 7e0236056365e2df1d1061dfbe610c4450512084a6f120e852585bafd7719796
+            sha: d3553031dfeb410ffe5563abf8d8d4d624d747f8206d62b8cff77c80f8561423
           - version: master
             api: 36
             mode: 'N'
-            sha: 7e0236056365e2df1d1061dfbe610c4450512084a6f120e852585bafd7719796
+            sha: d3553031dfeb410ffe5563abf8d8d4d624d747f8206d62b8cff77c80f8561423
           - version: receiver
             api: 34
             mode: 'Y'
-            sha: 74c5f58199e1a9256b158dc2c04555fc9d8b352641f53c73a422c697abce0296
+            sha: 608141955f347d82d1afac9fb5b4010427c553dc1241f36505804e3db6c0ba13
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
@@ -106,12 +106,12 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/evidence"
           cd "$RUNNER_TEMP"
-          run=51527009861
+          run=51536906819
           gh run download "$run" -R "$GITHUB_REPOSITORY" -n trackpad-pair -D pair
           (cd pair && sha256sum -c SHA256SUMS)
           grep -Fx 'master=51e32937abebe71d2c797188e14c411c8791a03b' pair/source.txt
-          grep -Fx 'pr=ef78070b010787f5dc221a76845edfb5d24d36db' pair/source.txt
-          grep -Fx 'build=41ec9e2fb79a49c7981d564bfc22e43f514fd61d' pair/source.txt
+          grep -Fx 'pr=ae794fa9b6d49386d40dc3d0e666d586707a29fb' pair/source.txt
+          grep -Fx 'build=a1ad9760062b1b0f561d58322ccd90f3a0b960e0' pair/source.txt
           cp pair/SHA256SUMS pair/source.txt evidence/
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'system-images;android-31;google_apis;x86_64'
           case "$PEER" in
