@@ -1712,6 +1712,7 @@ class InputModel {
     _stopFling = true;
     if (isViewOnly && !showMyCursor) return;
     if (e.kind != ui.PointerDeviceKind.mouse) return;
+    if (isAndroid && _lastButtons != 0 && e.buttons == 0) return;
 
     // May fix https://github.com/rustdesk/rustdesk/issues/13009
     if (isIOS && e.synthesized && e.position == Offset.zero && e.buttons == 0) {
@@ -2179,6 +2180,9 @@ class InputModel {
         isPhysicalMouse.value = false;
       }
     }
+    if (isAndroid && _lastButtons != 0 && e.buttons == 0) {
+      return;
+    }
     if (isPhysicalMouse.value) {
       // In relative mouse mode, send button events without position.
       // Use _relativeMouse.enabled.value consistently with the guard above.
@@ -2202,7 +2206,7 @@ class InputModel {
     }
 
     if (e.kind != ui.PointerDeviceKind.mouse) return;
-    if (isPhysicalMouse.value) {
+    if (isPhysicalMouse.value || (isAndroid && _lastButtons != 0)) {
       // In relative mouse mode, send button events without position.
       // Use _relativeMouse.enabled.value consistently with the guard above.
       if (_relativeMouse.enabled.value) {
@@ -2219,6 +2223,7 @@ class InputModel {
     if (isViewOnly && !showMyCursor) return;
     if (isViewCamera) return;
     if (e.kind != ui.PointerDeviceKind.mouse) return;
+    if (isAndroid && _lastButtons != 0 && e.buttons == 0) return;
 
     if (_relativeMouse.enabled.value) {
       _relativeMouse.updatePointerRegionTopLeftGlobal(e);
