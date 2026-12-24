@@ -2172,8 +2172,10 @@ class InputModel {
       if (isPhysicalMouse.value && _shouldIgnoreTouchAfterMouse(nowMs)) {
         return;
       }
-      if (isPhysicalMouse.value &&
-          !(isAndroid && _lastButtons != 0)) {
+      if (isAndroid && _lastButtons != 0) {
+        return;
+      }
+      if (isPhysicalMouse.value) {
         isPhysicalMouse.value = false;
       }
     }
