@@ -105,6 +105,7 @@ class _RawTouchGestureDetectorRegionState
   bool _holdDragPressed = false;
   Offset _doubleFinerTapPosition = Offset.zero;
   Offset? _trackpadCandidateDownPosition;
+  bool _trackpadCandidateSuppressed = false;
 
   // For mouse mode, we need to block the events when the cursor is in a blocked area.
   // So we need to cache the last tap down position.
@@ -127,6 +128,7 @@ class _RawTouchGestureDetectorRegionState
           lastDeviceKind = event.kind;
           if (event.kind == PointerDeviceKind.unknown) {
             _trackpadCandidateDownPosition = event.localPosition;
+            _trackpadCandidateSuppressed = false;
           }
         }
       },
@@ -283,7 +285,12 @@ class _RawTouchGestureDetectorRegionState
       return;
     }
     if (isAndroid && lastDeviceKind == PointerDeviceKind.unknown) {
-      await inputModel.trackpadLongPress(_cacheLongPressPosition);
+      final position =
+          _trackpadCandidateDownPosition ?? _cacheLongPressPosition;
+      if (ffi.cursorModel.shouldBlock(position.dx, position.dy)) {
+        return;
+      }
+      await inputModel.trackpadLongPress(position);
       return;
     }
     if (!ffi.ffiModel.isPeerMobile) {
@@ -311,6 +318,11 @@ class _RawTouchGestureDetectorRegionState
       return;
     }
     if (handleTouch) {
+      if (isAndroid &&
+          lastDeviceKind == PointerDeviceKind.unknown &&
+          ffi.cursorModel.shouldBlock(d.localPosition.dx, d.localPosition.dy)) {
+        return;
+      }
       if (!ffi.cursorModel.isInRemoteRect(d.localPosition)) {
         return;
       }
@@ -382,8 +394,13 @@ class _RawTouchGestureDetectorRegionState
       return;
     }
     if (isAndroid && lastDeviceKind == PointerDeviceKind.unknown) {
-      inputModel
-          .trackpadGestureStart(_trackpadCandidateDownPosition ?? d.localPosition);
+      final start = _trackpadCandidateDownPosition ?? d.localPosition;
+      if (ffi.cursorModel.shouldBlock(start.dx, start.dy)) {
+        _trackpadCandidateSuppressed = true;
+        return;
+      }
+      _trackpadCandidateSuppressed = false;
+      inputModel.trackpadGestureStart(start);
       return;
     }
     if (handleTouch) {
@@ -436,7 +453,14 @@ class _RawTouchGestureDetectorRegionState
       return;
     }
     if (isAndroid && lastDeviceKind == PointerDeviceKind.unknown) {
-      inputModel.trackpadGestureUpdate(d.delta);
+      if (_trackpadCandidateSuppressed) return;
+      if (ffi.cursorModel.shouldBlock(d.localPosition.dx, d.localPosition.dy)) {
+        inputModel.trackpadGestureEnd();
+        _trackpadCandidateSuppressed = true;
+        return;
+      }
+      inputModel.trackpadGestureUpdate(d.delta,
+          startPosition: _trackpadCandidateDownPosition ?? d.localPosition);
       return;
     }
     if (ffi.cursorModel.shouldBlock(d.localPosition.dx, d.localPosition.dy)) {
@@ -459,7 +483,8 @@ class _RawTouchGestureDetectorRegionState
       return;
     }
     if (isAndroid && lastDeviceKind == PointerDeviceKind.unknown) {
-      inputModel.trackpadGestureEnd();
+      if (!_trackpadCandidateSuppressed) inputModel.trackpadGestureEnd();
+      _trackpadCandidateSuppressed = false;
       return;
     }
     if (isDesktop || isWebDesktop) {
@@ -480,7 +505,8 @@ class _RawTouchGestureDetectorRegionState
   onOneFingerPanCancel() {
     _touchModePanStarted = false;
     if (isAndroid && lastDeviceKind == PointerDeviceKind.unknown) {
-      inputModel.trackpadGestureEnd();
+      if (!_trackpadCandidateSuppressed) inputModel.trackpadGestureEnd();
+      _trackpadCandidateSuppressed = false;
     }
   }
 
@@ -613,6 +639,12 @@ class _RawTouchGestureDetectorRegionState
       CustomTouchGestureRecognizer:
           GestureRecognizerFactoryWithHandlers<CustomTouchGestureRecognizer>(
               () => CustomTouchGestureRecognizer(
+                  supportedDevices: isAndroid
+                      ? {
+                          ...kTouchBasedDeviceKinds,
+                          PointerDeviceKind.unknown,
+                        }
+                      : null,
                   allowTrackpadPanZoom: !isAndroid || widget.isCamera),
               (instance) {
         instance.onOneFingerPanStart =

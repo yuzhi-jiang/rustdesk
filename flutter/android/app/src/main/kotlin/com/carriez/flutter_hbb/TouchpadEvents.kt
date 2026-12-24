@@ -14,8 +14,8 @@ import android.view.MotionEvent
  */
 internal class TouchpadEvents {
     companion object {
-        private const val PAN_POINTER_ID = 0x4d00
-        private const val CANDIDATE_POINTER_ID = 0x4d01
+        private const val PAN_POINTER_ID = 30
+        private const val CANDIDATE_POINTER_ID = 31
     }
 
     private var panActive = false
@@ -77,6 +77,17 @@ internal class TouchpadEvents {
             if (event.deviceId == candidateDeviceId && event.pointerCount == 1) {
                 if (action == MotionEvent.ACTION_DOWN) {
                     cancelCandidate(dispatch, event.eventTime)
+                } else if (action == MotionEvent.ACTION_CANCEL) {
+                    val normalized = rewrite(
+                        event, MotionEvent.TOOL_TYPE_UNKNOWN, CANDIDATE_POINTER_ID
+                    )
+                    try {
+                        val handled = dispatch(normalized)
+                        endCandidate()
+                        return handled
+                    } finally {
+                        normalized.recycle()
+                    }
                 } else if (event.buttonState != 0) {
                     val down = candidateDown
                     if (down != null) {
@@ -101,15 +112,16 @@ internal class TouchpadEvents {
                     // replayed DOWN, so let the Activity dispatch it.
                     return null
                 } else if (action == MotionEvent.ACTION_MOVE ||
-                    action == MotionEvent.ACTION_UP ||
-                    action == MotionEvent.ACTION_CANCEL
+                    action == MotionEvent.ACTION_UP
                 ) {
                     val normalized = rewrite(
                         event, MotionEvent.TOOL_TYPE_UNKNOWN, CANDIDATE_POINTER_ID
                     )
                     try {
                         val handled = dispatch(normalized)
-                        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                        if (action == MotionEvent.ACTION_UP ||
+                            action == MotionEvent.ACTION_CANCEL
+                        ) {
                             endCandidate()
                         }
                         return handled

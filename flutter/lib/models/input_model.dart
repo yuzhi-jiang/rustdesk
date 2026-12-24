@@ -417,6 +417,7 @@ class InputModel {
       isAndroid && peerPlatform == kPeerPlatformAndroid;
   bool _androidTrackpadActive = false;
   Offset _androidTrackpadStart = Offset.zero;
+  bool _androidPanZoomBlocked = false;
   bool _androidPanOpen = false;
   Point<double>? _androidPanPos;
   Future<void> _androidPanChain = Future.value();
@@ -1749,8 +1750,11 @@ class InputModel {
     _androidPanPos = null;
   }
 
-  void trackpadGestureUpdate(Offset delta) {
-    if (!_androidTrackpadActive) return;
+  void trackpadGestureUpdate(Offset delta, {Offset? startPosition}) {
+    if (!_androidTrackpadActive) {
+      if (startPosition == null) return;
+      trackpadGestureStart(startPosition);
+    }
     if (isViewOnly || isViewCamera) return;
     var d = delta * _trackpadSpeedInner;
     d = _filterTrackpadDeltaAxis(d);
@@ -1814,6 +1818,11 @@ class InputModel {
     await tap(MouseButtons.right);
   }
 
+  Offset _androidGesturePosition(Offset position) {
+    final adjustY = parent.target?.canvasModel.getAdjustY() ?? 0.0;
+    return Offset(position.dx, position.dy - adjustY);
+  }
+
   bool _startAndroidPan(Offset position, {Offset? controlPosition}) {
     if (isViewCamera) return false;
     final check = controlPosition ?? position;
@@ -1875,6 +1884,7 @@ class InputModel {
   void resetTrackpadState() {
     _androidTrackpadActive = false;
     _androidTrackpadStart = Offset.zero;
+    _androidPanZoomBlocked = false;
     _androidPanOpen = false;
     _androidPanPos = null;
     _trackpadScrollUnsent = Offset.zero;
@@ -1892,6 +1902,9 @@ class InputModel {
       if (_androidPanOpen) _endAndroidPan();
       _trackpadLastDelta = Offset.zero;
       _trackpadScrollUnsent = Offset.zero;
+      _androidPanZoomBlocked = parent.target?.cursorModel
+              .shouldBlock(e.localPosition.dx, e.localPosition.dy) ??
+          false;
       return;
     }
     if (isViewOnly) return;
@@ -1925,7 +1938,12 @@ class InputModel {
     }
     delta = _filterTrackpadDeltaAxis(delta);
     final deferAndroidStart = _isAndroidTrackpadPan;
-    final controlPosition = deferAndroidStart ? e.position + e.pan : null;
+    final panLocalPosition = deferAndroidStart
+        ? _androidGesturePosition(e.localPosition)
+        : e.position;
+    final controlPosition = deferAndroidStart
+        ? _androidGesturePosition(e.localPosition + e.pan)
+        : null;
     if (!deferAndroidStart) _trackpadLastDelta = delta;
 
     var x = delta.dx.toInt();
@@ -1948,8 +1966,13 @@ class InputModel {
     if (x != 0 || y != 0) {
       if (peerPlatform == kPeerPlatformAndroid) {
         if (deferAndroidStart) {
+          if (_androidPanZoomBlocked) return;
+          if (parent.target!.cursorModel
+              .shouldBlock(panLocalPosition.dx, panLocalPosition.dy)) {
+            return;
+          }
           if (_trackpadLastDelta == Offset.zero &&
-              !_startAndroidPan(e.position,
+              !_startAndroidPan(panLocalPosition,
                   controlPosition: controlPosition)) {
             return;
           }
@@ -2041,6 +2064,7 @@ class InputModel {
   void onPointerPanZoomEnd(PointerPanZoomEndEvent e) {
     if (isViewCamera) return;
     if (_isAndroidTrackpadPan) {
+      _androidPanZoomBlocked = false;
       if (_trackpadLastDelta == Offset.zero) return;
       _trackpadLastDelta = Offset.zero;
       _endAndroidPan();
@@ -2107,8 +2131,8 @@ class InputModel {
 
   void onPointDownImage(PointerDownEvent e) {
     debugPrint("onPointDownImage ${e.kind}");
-    if (e.kind == ui.PointerDeviceKind.unknown) return;
     _stopFling = true;
+    if (e.kind == ui.PointerDeviceKind.unknown) return;
     if (isDesktop) _queryOtherWindowCoords = true;
     _remoteWindowCoords = [];
     _windowRect = null;
