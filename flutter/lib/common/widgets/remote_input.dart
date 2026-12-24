@@ -642,7 +642,6 @@ class _RawTouchGestureDetectorRegionState
                   supportedDevices: isAndroid
                       ? {
                           ...kTouchBasedDeviceKinds,
-                          PointerDeviceKind.trackpad,
                           PointerDeviceKind.unknown,
                         }
                       : null,
