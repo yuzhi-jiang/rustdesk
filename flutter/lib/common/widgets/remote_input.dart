@@ -104,6 +104,7 @@ class _RawTouchGestureDetectorRegionState
   bool _touchModePanStarted = false;
   bool _holdDragPressed = false;
   Offset _doubleFinerTapPosition = Offset.zero;
+  Offset? _trackpadCandidateDownPosition;
 
   // For mouse mode, we need to block the events when the cursor is in a blocked area.
   // So we need to cache the last tap down position.
@@ -120,9 +121,19 @@ class _RawTouchGestureDetectorRegionState
 
   @override
   Widget build(BuildContext context) {
-    return RawGestureDetector(
-      child: widget.child,
-      gestures: makeGestures(context),
+    return Listener(
+      onPointerDown: (event) {
+        if (isAndroid) {
+          lastDeviceKind = event.kind;
+          if (event.kind == PointerDeviceKind.unknown) {
+            _trackpadCandidateDownPosition = event.localPosition;
+          }
+        }
+      },
+      child: RawGestureDetector(
+        child: widget.child,
+        gestures: makeGestures(context),
+      ),
     );
   }
 
@@ -371,7 +382,8 @@ class _RawTouchGestureDetectorRegionState
       return;
     }
     if (isAndroid && lastDeviceKind == PointerDeviceKind.unknown) {
-      inputModel.trackpadGestureStart(d.localPosition);
+      inputModel
+          .trackpadGestureStart(_trackpadCandidateDownPosition ?? d.localPosition);
       return;
     }
     if (handleTouch) {

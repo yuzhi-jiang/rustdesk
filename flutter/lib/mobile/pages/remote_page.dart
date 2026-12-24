@@ -564,12 +564,6 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
                                   gFFI.canvasModel.updateViewStyle();
                                 });
                               }
-                              final canvas = inputModel.isPhysicalMouse.value
-                                  ? getBodyForMobile()
-                                  : RawTouchGestureDetectorRegion(
-                                      child: getBodyForMobile(),
-                                      ffi: gFFI,
-                                    );
                               final body = isAndroid
                                   ? RawPointerMouseRegion(
                                       cursor: gFFI.ffiModel.keyboard
@@ -581,7 +575,12 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
                                         ffi: gFFI,
                                       ),
                                     )
-                                  : canvas;
+                                  : (inputModel.isPhysicalMouse.value
+                                      ? getBodyForMobile()
+                                      : RawTouchGestureDetectorRegion(
+                                          child: getBodyForMobile(),
+                                          ffi: gFFI,
+                                        ));
                               return Container(
                                 color: MyTheme.canvasColor,
                                 child: withKeyHelpTools(body),

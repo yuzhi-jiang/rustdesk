@@ -233,7 +233,7 @@ internal class TouchpadEvents {
 
     private fun rewrite(
         event: MotionEvent,
-        toolType: Int,
+        newToolType: Int,
         pointerId: Int,
         action: Int = event.actionMasked,
         eventTime: Long = event.eventTime
@@ -241,7 +241,7 @@ internal class TouchpadEvents {
         val pointer = MotionEvent.PointerProperties().apply {
             event.getPointerProperties(0, this)
             id = pointerId
-            this.toolType = toolType
+            toolType = newToolType
         }
         val coordinates = MotionEvent.PointerCoords().apply {
             event.getPointerCoords(0, this)
