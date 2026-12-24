@@ -50,8 +50,8 @@ jobs:
         run: |
           case "$GITHUB_REF_NAME" in
             e2e/rework-android-trackpad)
-              pr=8878e713347eae14b544ee0a2bd05003ea5d6b8c
-              tree=04503ae1ad3ba364421edc0ef24e5f466d88d817 ;;
+              pr=d9dc591ddd1851d24ccd35e3e3ce24b54ea21dbf
+              tree=b8086fb0148398e11e4e54afe9cb1c670ce384c3 ;;
             *) exit 1 ;;
           esac
           [[ "$(git rev-parse HEAD:flutter)" == "$tree" ]]
