@@ -106,12 +106,12 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/evidence"
           cd "$RUNNER_TEMP"
-          run=51001712882
+          run=51527009861
           gh run download "$run" -R "$GITHUB_REPOSITORY" -n trackpad-pair -D pair
           (cd pair && sha256sum -c SHA256SUMS)
           grep -Fx 'master=51e32937abebe71d2c797188e14c411c8791a03b' pair/source.txt
-          grep -Fx 'pr=3f41487a111526188ee1eaacbf91cdb807bc502d' pair/source.txt
-          grep -Fx 'build=413499e86c461605364dab8603b4aed3e70be699' pair/source.txt
+          grep -Fx 'pr=ef78070b010787f5dc221a76845edfb5d24d36db' pair/source.txt
+          grep -Fx 'build=41ec9e2fb79a49c7981d564bfc22e43f514fd61d' pair/source.txt
           cp pair/SHA256SUMS pair/source.txt evidence/
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'system-images;android-31;google_apis;x86_64'
           case "$PEER" in
