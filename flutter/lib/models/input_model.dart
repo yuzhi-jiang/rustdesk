@@ -1518,12 +1518,22 @@ class InputModel {
     await _sendMouseUnchecked(type, button);
   }
 
+  void _recordForwardedMouseButton(Object? type, Object? buttons) {
+    if (buttons is! int || mouseButtonsToPeer(buttons).isEmpty) return;
+    if (type == _kMouseEventDown || type == kMouseEventTypeDown) {
+      _forwardedMouseButtons |= buttons;
+    } else if (type == _kMouseEventUp || type == kMouseEventTypeUp) {
+      _forwardedMouseButtons &= ~buttons;
+    }
+  }
+
   /// Release buttons forwarded before a touch sequence stole the mouse stream.
   Future<void> releaseHeldMouseButtons() async {
-    if (!isAndroid || _forwardedMouseButtons == 0 || isViewCamera) return;
+    if (!isAndroid || isViewCamera) return;
     final pressed = _forwardedMouseButtons;
     _forwardedMouseButtons = 0;
-    _lastButtons &= ~pressed;
+    _lastButtons = 0;
+    if (pressed == 0) return;
     for (final bit in [
       kPrimaryMouseButton,
       kSecondaryMouseButton,
@@ -2216,8 +2226,12 @@ class InputModel {
       // In relative mouse mode, send button events without position.
       // Use _relativeMouse.enabled.value consistently with the guard above.
       if (_relativeMouse.enabled.value) {
-        _relativeMouse
-            .sendRelativeMouseButton(_getMouseEvent(e, _kMouseEventDown));
+        final event = _getMouseEvent(e, _kMouseEventDown);
+        _relativeMouse.sendRelativeMouseButton(event).then((sent) {
+          if (sent) {
+            _recordForwardedMouseButton(event['type'], event['buttons']);
+          }
+        });
       } else {
         final canvasPosition = _pointerPositionForRemoteCanvas(e);
         handleMouse(_getMouseEvent(e, _kMouseEventDown), canvasPosition);
@@ -2239,8 +2253,12 @@ class InputModel {
       // In relative mouse mode, send button events without position.
       // Use _relativeMouse.enabled.value consistently with the guard above.
       if (_relativeMouse.enabled.value) {
-        _relativeMouse
-            .sendRelativeMouseButton(_getMouseEvent(e, _kMouseEventUp));
+        final event = _getMouseEvent(e, _kMouseEventUp);
+        _relativeMouse.sendRelativeMouseButton(event).then((sent) {
+          if (sent) {
+            _recordForwardedMouseButton(event['type'], event['buttons']);
+          }
+        });
       } else {
         final canvasPosition = _pointerPositionForRemoteCanvas(e);
         handleMouse(_getMouseEvent(e, _kMouseEventUp), canvasPosition);
@@ -2641,19 +2659,11 @@ class InputModel {
     bool moveCanvas = true,
     bool edgeScroll = false,
   }) {
-    final eventType = evt['type'];
     final eventButtons = evt['buttons'];
     final evtToPeer = processEventToPeer(evt, offset,
         onExit: onExit, moveCanvas: moveCanvas, edgeScroll: edgeScroll);
     if (evtToPeer != null) {
-      final sentType = evt['type'];
-      if (eventButtons is int) {
-        if (sentType == kMouseEventTypeDown) {
-          _forwardedMouseButtons |= eventButtons;
-        } else if (sentType == kMouseEventTypeUp) {
-          _forwardedMouseButtons &= ~eventButtons;
-        }
-      }
+      _recordForwardedMouseButton(evt['type'], eventButtons);
       bind.sessionSendMouse(
           sessionId: sessionId, msg: json.encode(modify(evtToPeer)));
     }
