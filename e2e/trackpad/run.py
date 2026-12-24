@@ -254,7 +254,8 @@ def exercise(suite, peer):
 
 def main():
     api, density, peer = sys.argv[1:]
-    pr = os.environ["GITHUB_REF_NAME"].split("/pr")[1].split("-")[0]
+    branch = os.environ["GITHUB_REF_NAME"]
+    pr = branch.split("/pr")[1].split("-")[0] if "/pr" in branch else "15650"
     if peer == "receiver":
         pr = "17745"
     suite = Comparison(pr, int(api), int(density))
