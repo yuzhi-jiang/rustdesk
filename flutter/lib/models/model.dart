@@ -4118,8 +4118,10 @@ class FFI {
     ffiModel.waitForImageDialogShow.value = true;
     ffiModel.waitForImageTimer?.cancel();
     ffiModel.waitForImageTimer = null;
-    inputModel.resetTrackpadState();
-    inputModel.invalidateQueuedPanEvents();
+    if (isAndroid) {
+      inputModel.resetTrackpadState();
+      inputModel.invalidateQueuedPanEvents();
+    }
   }
 
   /// Start with the given [id]. Only transfer file if [isFileTransfer], only view camera if [isViewCamera], only port forward if [isPortForward].
