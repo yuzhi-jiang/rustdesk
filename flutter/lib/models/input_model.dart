@@ -412,6 +412,15 @@ class InputModel {
 
   // trackpad
   var _trackpadLastDelta = Offset.zero;
+
+  bool get _isAndroidTrackpadPan =>
+      isAndroid && peerPlatform == kPeerPlatformAndroid;
+  bool _androidTrackpadActive = false;
+  Offset _androidTrackpadStart = Offset.zero;
+  bool _androidPanOpen = false;
+  Point<double>? _androidPanPos;
+  Future<void> _androidPanChain = Future.value();
+  int _androidPanGeneration = 0;
   var _stopFling = true;
   var _fling = false;
   Timer? _flingTimer;
@@ -1729,9 +1738,161 @@ class InputModel {
     }
   }
 
+  void trackpadGestureStart(Offset position) {
+    if (_isAndroidTrackpadPan && _androidPanOpen) _endAndroidPan();
+    _androidTrackpadActive = true;
+    _androidTrackpadStart = position;
+    _trackpadScrollUnsent = Offset.zero;
+    _trackpadLastDelta = Offset.zero;
+    _androidPanOpen = false;
+    _androidPanPos = null;
+  }
+
+  void trackpadGestureUpdate(Offset delta) {
+    if (!_androidTrackpadActive) return;
+    if (isViewOnly || isViewCamera) return;
+    var d = delta * _trackpadSpeedInner;
+    d = _filterTrackpadDeltaAxis(d);
+    if (peerPlatform == kPeerPlatformLinux) {
+      d *= _trackpadAdjustPeerLinux;
+    }
+    _trackpadScrollUnsent += d;
+    final x = _trackpadScrollUnsent.dx.truncate();
+    final y = _trackpadScrollUnsent.dy.truncate();
+    _trackpadScrollUnsent -= Offset(x.toDouble(), y.toDouble());
+    if (x == 0 && y == 0) return;
+    if (_isAndroidTrackpadPan) {
+      if (!_androidPanOpen) {
+        if (!_startAndroidPan(_androidTrackpadStart)) {
+          _trackpadScrollUnsent += Offset(x.toDouble(), y.toDouble());
+          return;
+        }
+      }
+      _updateAndroidPan(x, y);
+    } else {
+      bind.sessionSendMouse(
+          sessionId: sessionId,
+          msg: json.encode(modify({
+            'type': 'trackpad',
+            'x': '$x',
+            'y': '$y',
+          })));
+    }
+  }
+
+  void trackpadGestureEnd() {
+    if (!_androidTrackpadActive) return;
+    _androidTrackpadActive = false;
+    _trackpadScrollUnsent = Offset.zero;
+    if (_isAndroidTrackpadPan && _androidPanOpen) {
+      _endAndroidPan();
+    }
+  }
+
+  Future<void> trackpadLongPress(Offset position) async {
+    if (isViewOnly || isViewCamera) return;
+    final generation = _androidPanGeneration;
+    if (parent.target?.ffiModel.touchMode ?? false) {
+      final moved =
+          await parent.target!.cursorModel.move(position.dx, position.dy);
+      if (!moved || generation != _androidPanGeneration) return;
+    }
+    if (peerPlatform == kPeerPlatformAndroid &&
+        versionCmp(peerVersion, '1.3.8') < 0) {
+      if (!keyboardPerm) return;
+      await sendMouse('down', MouseButtons.left);
+      try {
+        await Future.delayed(const Duration(milliseconds: 850));
+      } finally {
+        if (generation == _androidPanGeneration) {
+          await _sendMouseUnchecked('up', MouseButtons.left);
+        }
+      }
+      return;
+    }
+    await tap(MouseButtons.right);
+  }
+
+  bool _startAndroidPan(Offset position, {Offset? controlPosition}) {
+    if (isViewCamera) return false;
+    final check = controlPosition ?? position;
+    if (_checkPeerControlProtected(check.dx, check.dy)) return false;
+    final pos = handlePointerDevicePos(
+      kPointerEventKindTouch,
+      position.dx,
+      position.dy,
+      true,
+      kMouseEventTypePanStart,
+    );
+    if (pos == null) return false;
+    final x = pos.x.toInt();
+    final y = pos.y.toInt();
+    _androidPanPos =
+        Point<double>(max(0.0, x.toDouble()), max(0.0, y.toDouble()));
+    _androidPanOpen = true;
+    _enqueueAndroidPanMessage(kMouseEventTypePanStart, x, y);
+    return true;
+  }
+
+  void _updateAndroidPan(int x, int y) {
+    if (!_androidPanOpen) return;
+    final prev = _androidPanPos;
+    if (prev != null) {
+      _androidPanPos = Point<double>(
+        max(0.0, prev.x - x),
+        max(0.0, prev.y - y),
+      );
+    }
+    _enqueueAndroidPanMessage(kMouseEventTypePanUpdate, x, y);
+  }
+
+  void _endAndroidPan() {
+    if (!_androidPanOpen) return;
+    final pos = _androidPanPos ?? Point<double>(0, 0);
+    _androidPanOpen = false;
+    _androidPanPos = null;
+    _enqueueAndroidPanMessage(
+        kMouseEventTypePanEnd, pos.x.toInt(), pos.y.toInt());
+  }
+
+  void _enqueueAndroidPanMessage(String type, int x, int y) {
+    final msg = json.encode(modify(PointerEventToRust('touch', type, {
+      'x': x,
+      'y': y,
+    }).toJson()));
+    final generation = _androidPanGeneration;
+    _androidPanChain = _androidPanChain.then((_) async {
+      if (generation != _androidPanGeneration) return;
+      try {
+        await bind.sessionSendPointer(sessionId: sessionId, msg: msg);
+      } catch (e) {
+        debugPrint('[InputModel] failed to send pan event $type: $e');
+      }
+    });
+  }
+
+  void resetTrackpadState() {
+    _androidTrackpadActive = false;
+    _androidTrackpadStart = Offset.zero;
+    _androidPanOpen = false;
+    _androidPanPos = null;
+    _trackpadScrollUnsent = Offset.zero;
+    _trackpadLastDelta = Offset.zero;
+  }
+
+  void invalidateQueuedPanEvents() {
+    _androidPanGeneration++;
+  }
+
   void onPointerPanZoomStart(PointerPanZoomStartEvent e) {
     _lastScale = 1.0;
     _stopFling = true;
+    if (_isAndroidTrackpadPan) {
+      if (_androidPanOpen) _endAndroidPan();
+      _trackpadLastDelta = Offset.zero;
+      _trackpadScrollUnsent = Offset.zero;
+      return;
+    }
     if (isViewOnly) return;
     if (isViewCamera) return;
     if (peerPlatform == kPeerPlatformAndroid) {
@@ -1762,7 +1923,9 @@ class InputModel {
       delta *= _trackpadAdjustMacToWin;
     }
     delta = _filterTrackpadDeltaAxis(delta);
-    _trackpadLastDelta = delta;
+    final deferAndroidStart = _isAndroidTrackpadPan;
+    final controlPosition = deferAndroidStart ? e.position + e.pan : null;
+    if (!deferAndroidStart) _trackpadLastDelta = delta;
 
     var x = delta.dx.toInt();
     var y = delta.dy.toInt();
@@ -1783,8 +1946,18 @@ class InputModel {
     }
     if (x != 0 || y != 0) {
       if (peerPlatform == kPeerPlatformAndroid) {
-        handlePointerEvent('touch', kMouseEventTypePanUpdate,
-            Offset(x.toDouble(), y.toDouble()));
+        if (deferAndroidStart) {
+          if (_trackpadLastDelta == Offset.zero &&
+              !_startAndroidPan(e.position,
+                  controlPosition: controlPosition)) {
+            return;
+          }
+          _trackpadLastDelta = delta;
+          _updateAndroidPan(x, y);
+        } else {
+          handlePointerEvent('touch', kMouseEventTypePanUpdate,
+              Offset(x.toDouble(), y.toDouble()));
+        }
       } else {
         if (isViewCamera) return;
         bind.sessionSendMouse(
@@ -1866,6 +2039,12 @@ class InputModel {
 
   void onPointerPanZoomEnd(PointerPanZoomEndEvent e) {
     if (isViewCamera) return;
+    if (_isAndroidTrackpadPan) {
+      if (_trackpadLastDelta == Offset.zero) return;
+      _trackpadLastDelta = Offset.zero;
+      _endAndroidPan();
+      return;
+    }
     if (peerPlatform == kPeerPlatformAndroid) {
       handlePointerEvent('touch', kMouseEventTypePanEnd, e.position);
       return;
@@ -1927,6 +2106,7 @@ class InputModel {
 
   void onPointDownImage(PointerDownEvent e) {
     debugPrint("onPointDownImage ${e.kind}");
+    if (e.kind == ui.PointerDeviceKind.unknown) return;
     _stopFling = true;
     if (isDesktop) _queryOtherWindowCoords = true;
     _remoteWindowCoords = [];

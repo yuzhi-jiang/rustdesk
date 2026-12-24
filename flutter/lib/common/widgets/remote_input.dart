@@ -127,7 +127,8 @@ class _RawTouchGestureDetectorRegionState
   }
 
   bool isNotTouchBasedDevice() {
-    return !kTouchBasedDeviceKinds.contains(lastDeviceKind);
+    return !kTouchBasedDeviceKinds.contains(lastDeviceKind) &&
+        !(isAndroid && lastDeviceKind == PointerDeviceKind.unknown);
   }
 
   // Mobile, mouse mode.
@@ -242,7 +243,8 @@ class _RawTouchGestureDetectorRegionState
         return;
       }
       _cacheLongPressPositionTs = DateTime.now().millisecondsSinceEpoch;
-      if (ffiModel.isPeerMobile) {
+      if (ffiModel.isPeerMobile &&
+          !(isAndroid && lastDeviceKind == PointerDeviceKind.unknown)) {
         await ffi.cursorModel
             .move(_cacheLongPressPosition.dx, _cacheLongPressPosition.dy);
         await inputModel.tapDown(MouseButtons.left);
@@ -256,6 +258,9 @@ class _RawTouchGestureDetectorRegionState
     if (isNotTouchBasedDevice()) {
       return;
     }
+    if (isAndroid && lastDeviceKind == PointerDeviceKind.unknown) {
+      return;
+    }
     if (handleTouch) {
       await inputModel.tapUp(MouseButtons.left);
     }
@@ -264,6 +269,10 @@ class _RawTouchGestureDetectorRegionState
   // for mobiles
   onLongPress() async {
     if (isNotTouchBasedDevice()) {
+      return;
+    }
+    if (isAndroid && lastDeviceKind == PointerDeviceKind.unknown) {
+      await inputModel.trackpadLongPress(_cacheLongPressPosition);
       return;
     }
     if (!ffi.ffiModel.isPeerMobile) {
@@ -361,6 +370,10 @@ class _RawTouchGestureDetectorRegionState
     if (isNotTouchBasedDevice()) {
       return;
     }
+    if (isAndroid && lastDeviceKind == PointerDeviceKind.unknown) {
+      inputModel.trackpadGestureStart(d.localPosition);
+      return;
+    }
     if (handleTouch) {
       if (lastTapDownDetails != null) {
         await ffi.cursorModel.move(lastTapDownDetails.localPosition.dx,
@@ -410,6 +423,10 @@ class _RawTouchGestureDetectorRegionState
     if (isNotTouchBasedDevice()) {
       return;
     }
+    if (isAndroid && lastDeviceKind == PointerDeviceKind.unknown) {
+      inputModel.trackpadGestureUpdate(d.delta);
+      return;
+    }
     if (ffi.cursorModel.shouldBlock(d.localPosition.dx, d.localPosition.dy)) {
       return;
     }
@@ -429,6 +446,10 @@ class _RawTouchGestureDetectorRegionState
     if (isNotTouchBasedDevice()) {
       return;
     }
+    if (isAndroid && lastDeviceKind == PointerDeviceKind.unknown) {
+      inputModel.trackpadGestureEnd();
+      return;
+    }
     if (isDesktop || isWebDesktop) {
       ffi.cursorModel.clearRemoteWindowCoords();
     }
@@ -446,6 +467,9 @@ class _RawTouchGestureDetectorRegionState
   // double-click problem on iPad with magic mouse.
   onOneFingerPanCancel() {
     _touchModePanStarted = false;
+    if (isAndroid && lastDeviceKind == PointerDeviceKind.unknown) {
+      inputModel.trackpadGestureEnd();
+    }
   }
 
   // scale + pan event
@@ -576,7 +600,9 @@ class _RawTouchGestureDetectorRegionState
       }),
       CustomTouchGestureRecognizer:
           GestureRecognizerFactoryWithHandlers<CustomTouchGestureRecognizer>(
-              () => CustomTouchGestureRecognizer(), (instance) {
+              () => CustomTouchGestureRecognizer(
+                  allowTrackpadPanZoom: !isAndroid || widget.isCamera),
+              (instance) {
         instance.onOneFingerPanStart =
             (DragStartDetails d) => onOneFingerPanStart(context, d);
         instance
