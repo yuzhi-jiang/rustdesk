@@ -1741,7 +1741,8 @@ class InputModel {
   void trackpadGestureStart(Offset position) {
     if (_isAndroidTrackpadPan && _androidPanOpen) _endAndroidPan();
     _androidTrackpadActive = true;
-    _androidTrackpadStart = position;
+    final adjustY = parent.target?.canvasModel.getAdjustY() ?? 0.0;
+    _androidTrackpadStart = Offset(position.dx, position.dy - adjustY);
     _trackpadScrollUnsent = Offset.zero;
     _trackpadLastDelta = Offset.zero;
     _androidPanOpen = false;
@@ -2218,6 +2219,11 @@ class InputModel {
     final mediaData = MediaQueryData.fromView(
         WidgetsBinding.instance.platformDispatcher.views.first);
     final adjustY = parent.target?.canvasModel.getAdjustY() ?? 0.0;
+    if (isAndroid) {
+      // On Android the pointer listener lives inside SafeArea, so localPosition
+      // already has the insets removed.
+      return Offset(event.localPosition.dx, event.localPosition.dy - adjustY);
+    }
     return Offset(
       event.localPosition.dx - mediaData.padding.left,
       event.localPosition.dy - mediaData.padding.top - adjustY,
