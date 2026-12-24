@@ -1968,7 +1968,7 @@ class InputModel {
         if (deferAndroidStart) {
           if (_androidPanZoomBlocked) return;
           if (parent.target!.cursorModel
-              .shouldBlock(panLocalPosition.dx, panLocalPosition.dy)) {
+              .shouldBlock(e.localPosition.dx, e.localPosition.dy)) {
             return;
           }
           if (_trackpadLastDelta == Offset.zero &&
