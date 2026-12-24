@@ -16,6 +16,7 @@ internal class TouchpadEvents {
     companion object {
         private const val PAN_POINTER_ID = 30
         private const val CANDIDATE_POINTER_ID = 31
+        private const val PAD_POINTER_ID = 29
     }
 
     private var panActive = false
@@ -156,6 +157,18 @@ internal class TouchpadEvents {
                 } finally {
                     normalized.recycle()
                 }
+            }
+        }
+        if (event.pointerCount == 1 &&
+            event.isFromSource(InputDevice.SOURCE_MOUSE) &&
+            !event.isFromSource(InputDevice.SOURCE_TOUCHSCREEN) &&
+            event.getToolType(0) == MotionEvent.TOOL_TYPE_FINGER
+        ) {
+            val normalized = rewrite(event, MotionEvent.TOOL_TYPE_FINGER, PAD_POINTER_ID)
+            try {
+                return dispatch(normalized)
+            } finally {
+                normalized.recycle()
             }
         }
         return null
