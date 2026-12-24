@@ -59,8 +59,8 @@ jobs:
         run: |
           case "$GITHUB_REF_NAME" in
             e2e/rework-android-trackpad)
-              build=3044e9a330705c3dc37eaeadf7aa421780308ba8
-              run=51547685478 ;;
+              build=18453b56026b91690404a0f3a3539369925f494b
+              run=51557418516 ;;
             *) exit 1 ;;
           esac
           mkdir -p "$RUNNER_TEMP/evidence"
