@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
@@ -479,6 +480,9 @@ class _RawTouchGestureDetectorRegionState
 
   onOneFingerPanEnd(DragEndDetails d) async {
     _touchModePanStarted = false;
+    if (isAndroid) {
+      await inputModel.releaseHeldMouseButtons();
+    }
     if (isNotTouchBasedDevice()) {
       return;
     }
@@ -489,9 +493,6 @@ class _RawTouchGestureDetectorRegionState
     }
     if (isDesktop || isWebDesktop) {
       ffi.cursorModel.clearRemoteWindowCoords();
-    }
-    if (isAndroid && !handleTouch) {
-      await inputModel.releaseHeldMouseButtons();
     }
     if (handleTouch) {
       // In relative mouse mode, skip mouse up - matches the skipped mouse down in onOneFingerPanStart
@@ -507,11 +508,12 @@ class _RawTouchGestureDetectorRegionState
   // double-click problem on iPad with magic mouse.
   onOneFingerPanCancel() {
     _touchModePanStarted = false;
+    if (isAndroid) {
+      unawaited(inputModel.releaseHeldMouseButtons());
+    }
     if (isAndroid && lastDeviceKind == PointerDeviceKind.unknown) {
       if (!_trackpadCandidateSuppressed) inputModel.trackpadGestureEnd();
       _trackpadCandidateSuppressed = false;
-    } else if (isAndroid && !handleTouch) {
-      inputModel.releaseHeldMouseButtons();
     }
   }
 
