@@ -220,6 +220,8 @@ def isolated(suite, group, port):
         if group == GROUPS[0]:
             local_checks(suite)
         connect(port)
+        peer.shell("input", "keyevent", "KEYCODE_WAKEUP")
+        peer.shell("wm", "dismiss-keyguard")
         peer.shell("cmd", "statusbar", "collapse")
         ime.wait_for("Target did not regain focus after shade collapse",
                      peer.target_focused, run.READY_SECONDS)
