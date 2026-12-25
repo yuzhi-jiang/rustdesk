@@ -58,6 +58,8 @@ def prepare_receiver(version):
     shell("wm", "density", str(ime.DENSITY))
     shell("input", "keyevent", "KEYCODE_WAKEUP")
     shell("wm", "dismiss-keyguard")
+    shell("settings", "put", "system", "screen_off_timeout", "2147483647")
+    shell("svc", "power", "stayon", "true")
     shell("settings", "put", "secure", "immersive_mode_confirmations", "confirmed")
     adb("install", "--no-incremental", "-t", str(TEMP / "target/target.apk"), timeout=120)
     adb("install", "--no-incremental", "-t", "-g", str(TEMP / "receiver.apk"), timeout=120)
