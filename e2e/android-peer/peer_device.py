@@ -140,6 +140,12 @@ def share(version):
     return int(adb("forward", "tcp:0", f"tcp:{ime.PORT}"))
 
 
+def focus_lines():
+    lines = shell("dumpsys", "window").splitlines()
+    return [line.strip() for line in lines
+            if "mCurrentFocus=" in line or "mFocusedApp=" in line]
+
+
 def target_focused():
     return any("mCurrentFocus=" in line and "org.rustdesk.test" in line
                for line in shell("dumpsys", "window").splitlines())

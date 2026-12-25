@@ -186,6 +186,7 @@ def observe(suite, group):
     order = group if group == TAP_SEQUENCE else ("mouse control", *group)
     for name in order:
         if not peer.target_focused():
+            print("Target focus before", name, peer.focus_lines(), flush=True)
             raise AssertionError("Target lost focus before " + name)
         before = peer.events()
         sequence, expected = probes[name]
@@ -194,6 +195,8 @@ def observe(suite, group):
         if after[:len(before)] != before:
             raise AssertionError("Target events lost during " + name)
         if not peer.target_focused():
+            print("Target focus after", name, peer.focus_lines(), flush=True)
+            print("Target events during", name, after[len(before):], flush=True)
             raise AssertionError("Target lost focus during " + name)
         observed = after[len(before):]
         valid = matches(expected, observed)
@@ -209,6 +212,7 @@ def observe(suite, group):
 def isolated(suite, group, port):
     # Interrupted contacts can remain pressed. Replace the input service,
     # controller and target before the next independent sequence.
+    peer.shell("cmd", "statusbar", "collapse")
     peer.shell("am", "force-stop", peer.TARGET.split("/")[0])
     restart_input()
     with ExitStack() as session:
@@ -216,6 +220,9 @@ def isolated(suite, group, port):
         if group == GROUPS[0]:
             local_checks(suite)
         connect(port)
+        peer.shell("cmd", "statusbar", "collapse")
+        ime.wait_for("Target did not regain focus after shade collapse",
+                     peer.target_focused, run.READY_SECONDS)
         observe(suite, group)
 
 
