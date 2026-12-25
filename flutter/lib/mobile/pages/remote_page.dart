@@ -600,6 +600,8 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
 
   Widget getRawPointerAndKeyBody(Widget child) {
     final ffiModel = Provider.of<FfiModel>(context);
+    // Disable RawKeyFocusScope before the connecting is established.
+    // The "Delete" key on the soft keyboard may be grabbed when inputting the password dialog.
     final body = gFFI.ffiModel.pi.isSet.isTrue
         ? RawKeyFocusScope(
             focusNode: _physicalFocusNode,
