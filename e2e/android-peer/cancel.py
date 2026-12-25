@@ -199,6 +199,12 @@ def observe(suite, group):
         if not peer.target_focused():
             print("Target focus after", name, peer.focus_lines(), flush=True)
             print("Target events during", name, after[len(before):], flush=True)
+            power = peer.shell("dumpsys", "power").splitlines()
+            print("Receiver power", [line.strip() for line in power
+                                     if "mWakefulness=" in line or "mScreenOffTimeout" in line],
+                  flush=True)
+            print("Receiver timeout", peer.shell("settings", "get", "system", "screen_off_timeout"),
+                  flush=True)
             raise AssertionError("Target lost focus during " + name)
         observed = after[len(before):]
         valid = matches(expected, observed)
