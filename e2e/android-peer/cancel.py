@@ -33,6 +33,8 @@ def record(suite, case, observation, valid):
 
 def dispatch(sequence):
     ime.wait_for("Controller window not focused", controller_focused, run.READY_SECONDS)
+    peer.shell("input", "keyevent", "KEYCODE_WAKEUP")
+    peer.shell("wm", "dismiss-keyguard")
     if broadcast("/".join(sequence)) != "dispatched":
         raise AssertionError("Input did not reach the activity")
     time.sleep(SETTLE_SECONDS)
@@ -212,7 +214,6 @@ def observe(suite, group):
 def isolated(suite, group, port):
     # Interrupted contacts can remain pressed. Replace the input service,
     # controller and target before the next independent sequence.
-    peer.shell("cmd", "statusbar", "collapse")
     peer.shell("am", "force-stop", peer.TARGET.split("/")[0])
     restart_input()
     with ExitStack() as session:
@@ -222,8 +223,7 @@ def isolated(suite, group, port):
         connect(port)
         peer.shell("input", "keyevent", "KEYCODE_WAKEUP")
         peer.shell("wm", "dismiss-keyguard")
-        peer.shell("cmd", "statusbar", "collapse")
-        ime.wait_for("Target did not regain focus after shade collapse",
+        ime.wait_for("Target did not regain focus after wake",
                      peer.target_focused, run.READY_SECONDS)
         observe(suite, group)
 
