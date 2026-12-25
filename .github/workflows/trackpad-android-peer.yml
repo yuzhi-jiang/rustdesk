@@ -1,6 +1,7 @@
 name: Android trackpad peer compatibility
 
 on:
+  workflow_dispatch:
   push:
     branches: [e2e/rework-android-trackpad]
     paths:
