@@ -480,26 +480,22 @@ class _RawTouchGestureDetectorRegionState
 
   onOneFingerPanEnd(DragEndDetails d) async {
     _touchModePanStarted = false;
-    if (isAndroid) {
-      await inputModel.releaseHeldMouseButtons();
-    }
-    if (isNotTouchBasedDevice()) {
-      return;
-    }
-    if (isAndroid && lastDeviceKind == PointerDeviceKind.unknown) {
+    final release = isAndroid ? inputModel.releaseHeldMouseButtons() : null;
+    final notTouchBased = isNotTouchBasedDevice();
+    final candidate = isAndroid && lastDeviceKind == PointerDeviceKind.unknown;
+    if (candidate) {
       if (!_trackpadCandidateSuppressed) inputModel.trackpadGestureEnd();
       _trackpadCandidateSuppressed = false;
-      return;
-    }
-    if (isDesktop || isWebDesktop) {
-      ffi.cursorModel.clearRemoteWindowCoords();
-    }
-    if (handleTouch) {
-      // In relative mouse mode, skip mouse up - matches the skipped mouse down in onOneFingerPanStart
-      if (!inputModel.relativeMouseMode.value) {
+    } else if (!notTouchBased) {
+      if (isDesktop || isWebDesktop) {
+        ffi.cursorModel.clearRemoteWindowCoords();
+      }
+      if (handleTouch && !inputModel.relativeMouseMode.value) {
+        // In relative mouse mode, skip mouse up - matches the skipped mouse down in onOneFingerPanStart
         await inputModel.sendMouse('up', MouseButtons.left);
       }
     }
+    if (release != null) await release;
   }
 
   // Reset `_touchModePanStarted` if the one-finger pan gesture is cancelled
