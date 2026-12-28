@@ -490,9 +490,11 @@ class _RawTouchGestureDetectorRegionState
       if (isDesktop || isWebDesktop) {
         ffi.cursorModel.clearRemoteWindowCoords();
       }
-      if (handleTouch && !inputModel.relativeMouseMode.value) {
+      if (handleTouch) {
         // In relative mouse mode, skip mouse up - matches the skipped mouse down in onOneFingerPanStart
-        await inputModel.sendMouse('up', MouseButtons.left);
+        if (!inputModel.relativeMouseMode.value) {
+          await inputModel.sendMouse('up', MouseButtons.left);
+        }
       }
     }
     if (release != null) await release;
